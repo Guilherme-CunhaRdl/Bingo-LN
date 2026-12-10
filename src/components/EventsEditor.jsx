@@ -2,7 +2,7 @@ import { useState } from 'react'
 
 // Editor dos acontecimentos do bingo. As mudancas sao salvas na sala
 // (compartilhadas com todos). Precisa de no minimo 24 itens.
-export default function EventsEditor({ events, onSave, onClose }) {
+export default function EventsEditor({ events, onSave, onClose, title = 'Editar acontecimentos' }) {
   const [list, setList] = useState(events)
   const [novo, setNovo] = useState('')
 
@@ -28,7 +28,7 @@ export default function EventsEditor({ events, onSave, onClose }) {
       <div className="flex max-h-[85vh] w-full max-w-2xl flex-col rounded-2xl border border-ln-border bg-ln-panel shadow-ln-glow">
         <div className="flex items-center justify-between border-b border-ln-border p-5">
           <div>
-            <h2 className="font-display text-xl text-white">Editar acontecimentos</h2>
+            <h2 className="font-display text-xl text-white">{title}</h2>
             <p className="text-xs text-ln-gray">
               {list.length} itens • minimo 24 para montar a cartela
             </p>

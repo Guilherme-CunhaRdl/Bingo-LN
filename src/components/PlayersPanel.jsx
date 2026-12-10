@@ -1,14 +1,19 @@
 // Painel lateral: ranking de quem fez bingo + lista de jogadores online.
-export default function PlayersPanel({ players, currentId }) {
-  // Quem ja fez bingo, ordenado por horario (quem gritou primeiro fica no topo)
-  const winners = players
-    .filter((p) => p.bingo_at)
-    .sort((a, b) => new Date(a.bingo_at) - new Date(b.bingo_at))
+// Mostra os dados da cartela ativa (board: 'tga' ou 'friends').
+export default function PlayersPanel({ players, currentId, board = 'tga' }) {
+  const isFriends = board === 'friends'
+  const bingoKey = isFriends ? 'friend_bingo_at' : 'bingo_at'
+  const progressKey = isFriends ? 'friend_progress' : 'progress'
 
-  // Demais jogadores, ordenados por progresso
+  // Quem ja fez bingo nesta cartela, ordenado por horario (primeiro no topo)
+  const winners = players
+    .filter((p) => p[bingoKey])
+    .sort((a, b) => new Date(a[bingoKey]) - new Date(b[bingoKey]))
+
+  // Demais jogadores, ordenados por progresso nesta cartela
   const racing = players
-    .filter((p) => !p.bingo_at)
-    .sort((a, b) => (b.progress || 0) - (a.progress || 0))
+    .filter((p) => !p[bingoKey])
+    .sort((a, b) => (b[progressKey] || 0) - (a[progressKey] || 0))
 
   const medal = ['🥇', '🥈', '🥉']
 
@@ -17,7 +22,7 @@ export default function PlayersPanel({ players, currentId }) {
       {/* Ranking de bingo */}
       <section className="rounded-xl border border-ln-border bg-ln-panel/70 p-4">
         <h2 className="mb-3 font-display text-sm uppercase tracking-wider text-ln-red">
-          🏆 Ranking BINGO
+          🏆 Ranking {isFriends ? 'Amigos' : 'BINGO'}
         </h2>
         {winners.length === 0 ? (
           <p className="text-xs text-ln-gray">Ninguem fez bingo ainda. Bora!</p>
@@ -69,11 +74,13 @@ export default function PlayersPanel({ players, currentId }) {
                 <span className="h-1.5 w-16 overflow-hidden rounded-full bg-ln-border">
                   <span
                     className="block h-full bg-ln-red transition-all"
-                    style={{ width: `${Math.min(100, ((p.progress || 0) / 24) * 100)}%` }}
+                    style={{
+                      width: `${Math.min(100, ((p[progressKey] || 0) / 24) * 100)}%`,
+                    }}
                   />
                 </span>
                 <span className="w-6 text-right text-xs text-ln-gray">
-                  {p.progress || 0}
+                  {p[progressKey] || 0}
                 </span>
               </span>
             </li>

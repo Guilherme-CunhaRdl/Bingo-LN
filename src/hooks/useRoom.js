@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase, isSupabaseConfigured } from '../lib/supabase'
 import { DEFAULT_EVENTS } from '../data/defaultEvents'
+import { DEFAULT_FRIEND_EVENTS } from '../data/defaultFriendEvents'
 
-// Hook que gerencia uma sala de bingo: jogadores, acontecimentos e sincronizacao.
+// Hook que gerencia uma sala de bingo: jogadores, acontecimentos (TGA e Amigos),
+// a fase da partida e a sincronizacao.
 //
-// Se o Supabase estiver configurado (variaveis de ambiente), funciona em tempo
-// real para todos os jogadores. Caso contrario, cai em "modo offline" (local),
-// util para testar o visual antes de ligar o backend.
+// Se o Supabase estiver configurado funciona em tempo real; senao, modo offline.
 export function useRoom({ roomCode, playerName, playerId }) {
   const [events, setEvents] = useState(DEFAULT_EVENTS)
+  const [friendEvents, setFriendEvents] = useState(DEFAULT_FRIEND_EVENTS)
+  const [phase, setPhase] = useState('playing') // playing | voting | awards
   const [players, setPlayers] = useState([])
   const [connected, setConnected] = useState(false)
   const [realtimeOk, setRealtimeOk] = useState(false)
@@ -22,18 +24,31 @@ export function useRoom({ roomCode, playerName, playerId }) {
     if (!roomCode || !playerName || !playerId) return
     let cancelled = false
 
+    function pickList(list, fallback) {
+      return Array.isArray(list) && list.length >= 24 ? list : fallback
+    }
+
     async function joinOffline() {
-      // Modo offline: jogador sozinho, eventos default.
       setEvents(DEFAULT_EVENTS)
+      setFriendEvents(DEFAULT_FRIEND_EVENTS)
       setPlayers([
-        { id: playerId, name: playerName, marked: [], bingo_at: null, progress: 0 },
+        {
+          id: playerId,
+          name: playerName,
+          marked: [],
+          bingo_at: null,
+          progress: 0,
+          friend_marked: [],
+          friend_bingo_at: null,
+          friend_progress: 0,
+          stats: {},
+        },
       ])
       setConnected(true)
     }
 
     async function joinOnline() {
       try {
-        // 1. Garante que a sala existe
         const { data: room } = await supabase
           .from('rooms')
           .select('*')
@@ -41,31 +56,27 @@ export function useRoom({ roomCode, playerName, playerId }) {
           .maybeSingle()
 
         if (!room) {
-          await supabase
-            .from('rooms')
-            .insert({ code: roomCode, events: DEFAULT_EVENTS })
+          await supabase.from('rooms').insert({
+            code: roomCode,
+            events: DEFAULT_EVENTS,
+            friend_events: DEFAULT_FRIEND_EVENTS,
+            phase: 'playing',
+          })
           setEvents(DEFAULT_EVENTS)
+          setFriendEvents(DEFAULT_FRIEND_EVENTS)
+          setPhase('playing')
         } else {
-          setEvents(
-            Array.isArray(room.events) && room.events.length >= 24
-              ? room.events
-              : DEFAULT_EVENTS,
-          )
+          setEvents(pickList(room.events, DEFAULT_EVENTS))
+          setFriendEvents(pickList(room.friend_events, DEFAULT_FRIEND_EVENTS))
+          setPhase(room.phase || 'playing')
         }
 
-        // 2. Entra como jogador (upsert por room_code + name)
         await supabase.from('players').upsert(
-          {
-            id: playerId,
-            room_code: roomCode,
-            name: playerName,
-          },
+          { id: playerId, room_code: roomCode, name: playerName },
           { onConflict: 'room_code,name' },
         )
 
-        // 3. Carrega lista inicial de jogadores
         await refreshPlayers()
-
         if (!cancelled) setConnected(true)
       } catch (e) {
         if (!cancelled) setError(e.message || 'Erro ao conectar na sala')
@@ -84,34 +95,38 @@ export function useRoom({ roomCode, playerName, playerId }) {
         return
       }
       if (!cancelled && data) {
-        // Nao sobrescreve a marcacao do PROPRIO jogador com dados possivelmente
-        // atrasados do servidor (evita "piscar" o que voce acabou de marcar).
+        // Preserva as marcacoes locais do PROPRIO jogador (evita "piscar").
         setPlayers((prev) => {
           const mine = prev.find((p) => p.id === playerId)
           return data.map((p) =>
-            p.id === playerId && mine ? { ...p, marked: mine.marked } : p,
+            p.id === playerId && mine
+              ? { ...p, marked: mine.marked, friend_marked: mine.friend_marked }
+              : p,
           )
         })
       }
     }
 
-    async function refreshEvents() {
+    async function refreshRoom() {
       const { data: room } = await supabase
         .from('rooms')
-        .select('events')
+        .select('events, friend_events, phase')
         .eq('code', roomCode)
         .maybeSingle()
-      if (!cancelled && room && Array.isArray(room.events) && room.events.length >= 24) {
-        // So atualiza o estado se a lista realmente mudou (evita re-render a toa,
-        // que zeraria as marcacoes da cartela a cada 3s).
-        setEvents((prev) =>
-          JSON.stringify(prev) === JSON.stringify(room.events) ? prev : room.events,
-        )
-      }
+      if (cancelled || !room) return
+      const nextEvents = pickList(room.events, DEFAULT_EVENTS)
+      const nextFriend = pickList(room.friend_events, DEFAULT_FRIEND_EVENTS)
+      setEvents((prev) =>
+        JSON.stringify(prev) === JSON.stringify(nextEvents) ? prev : nextEvents,
+      )
+      setFriendEvents((prev) =>
+        JSON.stringify(prev) === JSON.stringify(nextFriend) ? prev : nextFriend,
+      )
+      setPhase((prev) => (prev === room.phase ? prev : room.phase || 'playing'))
     }
 
     async function refreshAll() {
-      await Promise.all([refreshPlayers(), refreshEvents()])
+      await Promise.all([refreshPlayers(), refreshRoom()])
     }
 
     let pollId = null
@@ -119,7 +134,6 @@ export function useRoom({ roomCode, playerName, playerId }) {
     if (online) {
       joinOnline()
 
-      // Realtime: escuta mudancas em players e rooms da sala
       const channel = supabase
         .channel(`room:${roomCode}`)
         .on(
@@ -130,10 +144,7 @@ export function useRoom({ roomCode, playerName, playerId }) {
         .on(
           'postgres_changes',
           { event: '*', schema: 'public', table: 'rooms', filter: `code=eq.${roomCode}` },
-          (payload) => {
-            const next = payload.new?.events
-            if (Array.isArray(next) && next.length >= 24) setEvents(next)
-          },
+          () => refreshRoom(),
         )
         .subscribe((status) => {
           if (!cancelled) setRealtimeOk(status === 'SUBSCRIBED')
@@ -141,11 +152,6 @@ export function useRoom({ roomCode, playerName, playerId }) {
 
       channelRef.current = channel
 
-      // Rede de seguranca: mesmo que o Realtime esteja desligado ou instavel,
-      // recarregamos jogadores E acontecimentos a cada 3s, para que todos vejam
-      // uns aos outros e recebam as edicoes da lista de acontecimentos.
-      // (um refresh extra logo apos entrar, caso o upsert ainda nao tenha
-      //  propagado quando a primeira leitura rodou.)
       setTimeout(() => {
         if (!cancelled) refreshAll()
       }, 800)
@@ -167,33 +173,79 @@ export function useRoom({ roomCode, playerName, playerId }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [roomCode, playerName, playerId])
 
-  // ----- Atualiza a marcacao do jogador atual -----
+  // ----- Atualiza a marcacao do jogador atual, numa das cartelas -----
+  // board: 'tga' (cartela principal) ou 'friends' (bingo dos amigos)
   const updateMarked = useCallback(
-    async (markedArray, progress, bingoAt) => {
-      // Atualiza localmente na hora (otimista)
+    async (board, markedArray, progress, bingoAt) => {
+      const isFriends = board === 'friends'
+      const markedKey = isFriends ? 'friend_marked' : 'marked'
+      const progressKey = isFriends ? 'friend_progress' : 'progress'
+      const bingoKey = isFriends ? 'friend_bingo_at' : 'bingo_at'
+
       setPlayers((prev) =>
         prev.map((p) =>
           p.id === playerId
-            ? { ...p, marked: markedArray, progress, bingo_at: bingoAt ?? p.bingo_at }
+            ? {
+                ...p,
+                [markedKey]: markedArray,
+                [progressKey]: progress,
+                [bingoKey]: bingoAt ?? p[bingoKey],
+              }
             : p,
         ),
       )
 
       if (!online) return
 
-      const patch = { marked: markedArray, progress }
-      if (bingoAt) patch.bingo_at = bingoAt
+      const patch = { [markedKey]: markedArray, [progressKey]: progress }
+      if (bingoAt) patch[bingoKey] = bingoAt
       await supabase.from('players').update(patch).eq('id', playerId)
     },
     [online, playerId],
   )
 
-  // ----- Salva a lista de acontecimentos editada (compartilhada na sala) -----
+  // ----- Incrementa uma estatistica livre do jogador (p/ Wrapped/Awards) -----
+  const bumpStat = useCallback(
+    async (key, by = 1) => {
+      let nextStats = {}
+      setPlayers((prev) =>
+        prev.map((p) => {
+          if (p.id !== playerId) return p
+          nextStats = { ...(p.stats || {}), [key]: ((p.stats || {})[key] || 0) + by }
+          return { ...p, stats: nextStats }
+        }),
+      )
+      if (!online) return
+      await supabase.from('players').update({ stats: nextStats }).eq('id', playerId)
+    },
+    [online, playerId],
+  )
+
+  // ----- Salva listas de acontecimentos (compartilhadas na sala) -----
   const saveEvents = useCallback(
     async (newEvents) => {
       setEvents(newEvents)
       if (!online) return
       await supabase.from('rooms').update({ events: newEvents }).eq('code', roomCode)
+    },
+    [online, roomCode],
+  )
+
+  const saveFriendEvents = useCallback(
+    async (newEvents) => {
+      setFriendEvents(newEvents)
+      if (!online) return
+      await supabase.from('rooms').update({ friend_events: newEvents }).eq('code', roomCode)
+    },
+    [online, roomCode],
+  )
+
+  // ----- Muda a fase da partida (playing -> voting -> awards) -----
+  const setRoomPhase = useCallback(
+    async (newPhase) => {
+      setPhase(newPhase)
+      if (!online) return
+      await supabase.from('rooms').update({ phase: newPhase }).eq('code', roomCode)
     },
     [online, roomCode],
   )
@@ -215,9 +267,14 @@ export function useRoom({ roomCode, playerName, playerId }) {
     realtimeOk,
     error,
     events,
+    friendEvents,
+    phase,
     players,
     updateMarked,
+    bumpStat,
     saveEvents,
+    saveFriendEvents,
+    setRoomPhase,
     leaveRoom,
   }
 }
