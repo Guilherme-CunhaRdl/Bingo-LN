@@ -19,7 +19,7 @@ export default function JoinScreen({ onJoin }) {
   }
 
   return (
-    <div className="ln-bg relative flex min-h-screen flex-col items-center justify-center overflow-hidden px-4 py-8 sm:py-10">
+    <div className="ln-bg relative flex min-h-screen flex-col items-center justify-center overflow-hidden px-4 pb-8 pt-24 sm:pb-10 sm:pt-28">
       {/* Bonecos da galera como decoracao de fundo (estilo Thumb) */}
       <CrewDecor />
 
@@ -27,18 +27,18 @@ export default function JoinScreen({ onJoin }) {
       <div className="relative z-10 w-full max-w-md">
         {/* Cabecalho: macaco + logo LN + logo TGA */}
         <div className="mb-6 flex flex-col items-center text-center">
-          <div className="relative mb-1">
-            {/* macaco mascote deitado por tras do logo */}
+          <div className="relative mb-1 flex flex-col items-center">
+            {/* macaco mascote deitado em cima do logo (maior e mais visivel) */}
             <img
               src={MONKEY_MASCOT}
               alt=""
               aria-hidden="true"
-              className="pointer-events-none absolute -top-6 left-1/2 w-36 -translate-x-1/2 opacity-90 mix-blend-screen sm:w-44"
+              className="pointer-events-none absolute -top-16 left-1/2 w-56 -translate-x-1/2 opacity-100 mix-blend-screen sm:-top-20 sm:w-72"
             />
             <img
               src={LN_LOGO}
               alt="Literalmente Nos"
-              className="relative h-24 w-24 rounded-2xl border border-ln-border object-cover shadow-ln-glow sm:h-28 sm:w-28"
+              className="relative mt-4 h-28 w-28 rounded-2xl border border-ln-border object-cover shadow-ln-glow sm:h-32 sm:w-32"
             />
           </div>
 
