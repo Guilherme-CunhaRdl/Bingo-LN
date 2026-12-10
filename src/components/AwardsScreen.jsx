@@ -9,6 +9,7 @@ export default function AwardsScreen({
   votes,
   voteCategories,
   onRestart,
+  onOpenWrapped,
 }) {
   // Resolve vencedores automaticos
   const autoWinners = useMemo(
@@ -85,9 +86,15 @@ export default function AwardsScreen({
             REVELAR PROXIMO 🥁
           </button>
         ) : (
-          <p className="font-display text-lg text-white">
-            E esses foram os LN Awards! 🎉
-          </p>
+          <>
+            <p className="font-display text-lg text-white">E esses foram os LN Awards! 🎉</p>
+            <button
+              onClick={onOpenWrapped}
+              className="w-full max-w-sm rounded-lg bg-ln-red py-3 font-display text-lg tracking-wide text-white transition hover:bg-ln-red-dark"
+            >
+              VER MEU LN WRAPPED ✨
+            </button>
+          </>
         )}
         <button
           onClick={onRestart}

@@ -8,6 +8,7 @@ import ProphetScreen from './ProphetScreen'
 import VotingScreen from './VotingScreen'
 import AwardsScreen from './AwardsScreen'
 import AwardsEditor from './AwardsEditor'
+import WrappedScreen from './WrappedScreen'
 import { useRoom } from '../hooks/useRoom'
 import { usePredictions } from '../hooks/usePredictions'
 import { buildCard, hashSeed, checkWin, countMarked } from '../lib/bingo'
@@ -41,6 +42,7 @@ export default function GameScreen({ session, onLeave }) {
   const [markedFriends, setMarkedFriends] = useState(new Set())
   const [showEditor, setShowEditor] = useState(false)
   const [showAwardsEditor, setShowAwardsEditor] = useState(false)
+  const [showWrapped, setShowWrapped] = useState(false)
   const [bingoShown, setBingoShown] = useState(false)
   const [copied, setCopied] = useState(false)
 
@@ -188,6 +190,7 @@ export default function GameScreen({ session, onLeave }) {
             votes={votes}
             voteCategories={awardCategories}
             onRestart={() => setRoomPhase('playing')}
+            onOpenWrapped={() => setShowWrapped(true)}
           />
         ) : (
           <>
@@ -305,6 +308,17 @@ export default function GameScreen({ session, onLeave }) {
             saveAwardCategories(list)
             setShowAwardsEditor(false)
           }}
+        />
+      )}
+
+      {/* LN Wrapped (retrospectiva individual) */}
+      {showWrapped && (
+        <WrappedScreen
+          me={players.find((p) => p.id === playerId) || { id: playerId, name: playerName }}
+          players={players}
+          predictions={predictions}
+          votes={votes}
+          onClose={() => setShowWrapped(false)}
         />
       )}
     </div>
