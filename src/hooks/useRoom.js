@@ -90,6 +90,25 @@ export function useRoom({ roomCode, playerName, playerId }) {
       }
     }
 
+    async function refreshEvents() {
+      const { data: room } = await supabase
+        .from('rooms')
+        .select('events')
+        .eq('code', roomCode)
+        .maybeSingle()
+      if (!cancelled && room && Array.isArray(room.events) && room.events.length >= 24) {
+        // So atualiza o estado se a lista realmente mudou (evita re-render a toa,
+        // que zeraria as marcacoes da cartela a cada 3s).
+        setEvents((prev) =>
+          JSON.stringify(prev) === JSON.stringify(room.events) ? prev : room.events,
+        )
+      }
+    }
+
+    async function refreshAll() {
+      await Promise.all([refreshPlayers(), refreshEvents()])
+    }
+
     let pollId = null
 
     if (online) {
@@ -118,9 +137,10 @@ export function useRoom({ roomCode, playerName, playerId }) {
       channelRef.current = channel
 
       // Rede de seguranca: mesmo que o Realtime esteja desligado ou instavel,
-      // recarregamos a lista a cada 3s para que todos vejam uns aos outros.
+      // recarregamos jogadores E acontecimentos a cada 3s, para que todos vejam
+      // uns aos outros e recebam as edicoes da lista de acontecimentos.
       pollId = setInterval(() => {
-        if (!cancelled) refreshPlayers()
+        if (!cancelled) refreshAll()
       }, 3000)
     } else {
       joinOffline()
