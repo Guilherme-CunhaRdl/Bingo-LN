@@ -73,11 +73,16 @@ export function useRoom({ roomCode, playerName, playerId }) {
     }
 
     async function refreshPlayers() {
-      const { data } = await supabase
+      const { data, error: err } = await supabase
         .from('players')
         .select('*')
         .eq('room_code', roomCode)
         .order('created_at', { ascending: true })
+      if (err) {
+        console.error('[useRoom] erro ao ler players:', err)
+        if (!cancelled) setError(`Leitura: ${err.message}`)
+        return
+      }
       if (!cancelled && data) {
         // Nao sobrescreve a marcacao do PROPRIO jogador com dados possivelmente
         // atrasados do servidor (evita "piscar" o que voce acabou de marcar).
@@ -139,6 +144,11 @@ export function useRoom({ roomCode, playerName, playerId }) {
       // Rede de seguranca: mesmo que o Realtime esteja desligado ou instavel,
       // recarregamos jogadores E acontecimentos a cada 3s, para que todos vejam
       // uns aos outros e recebam as edicoes da lista de acontecimentos.
+      // (um refresh extra logo apos entrar, caso o upsert ainda nao tenha
+      //  propagado quando a primeira leitura rodou.)
+      setTimeout(() => {
+        if (!cancelled) refreshAll()
+      }, 800)
       pollId = setInterval(() => {
         if (!cancelled) refreshAll()
       }, 3000)
