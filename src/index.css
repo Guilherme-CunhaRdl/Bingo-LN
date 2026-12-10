@@ -46,3 +46,13 @@ body {
 .text-stroke {
   -webkit-text-stroke: 1px rgba(255, 255, 255, 0.15);
 }
+
+/* Veu que escurece o centro (atras do formulario) mantendo os cantos visiveis */
+.bg-radial-fade {
+  background: radial-gradient(
+    ellipse 60% 55% at 50% 42%,
+    rgba(0, 0, 0, 0.88) 0%,
+    rgba(0, 0, 0, 0.6) 45%,
+    rgba(0, 0, 0, 0) 80%
+  );
+}

@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import Logo from './Logo'
+import CrewDecor from './CrewDecor'
 import { isSupabaseConfigured } from '../lib/supabase'
+import { LN_LOGO, TGA_LOGO, MONKEY_MASCOT } from '../data/assets'
 
 export default function JoinScreen({ onJoin }) {
   const [name, setName] = useState('')
@@ -18,17 +19,40 @@ export default function JoinScreen({ onJoin }) {
   }
 
   return (
-    <div className="ln-bg flex min-h-screen flex-col items-center justify-center px-4 py-10">
-      <div className="w-full max-w-md">
-        <div className="mb-8 flex flex-col items-center text-center">
-          <Logo size={96} className="mb-3 drop-shadow-[0_0_12px_rgba(255,30,30,0.25)]" />
-          <h1 className="font-display text-4xl leading-none tracking-tight text-white sm:text-5xl">
+    <div className="ln-bg relative flex min-h-screen flex-col items-center justify-center overflow-hidden px-4 py-8 sm:py-10">
+      {/* Bonecos da galera como decoracao de fundo (estilo Thumb) */}
+      <CrewDecor />
+
+      {/* Conteudo (fica por cima da decoracao) */}
+      <div className="relative z-10 w-full max-w-md">
+        {/* Cabecalho: macaco + logo LN + logo TGA */}
+        <div className="mb-6 flex flex-col items-center text-center">
+          <div className="relative mb-1">
+            {/* macaco mascote deitado por tras do logo */}
+            <img
+              src={MONKEY_MASCOT}
+              alt=""
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-6 left-1/2 w-36 -translate-x-1/2 opacity-90 mix-blend-screen sm:w-44"
+            />
+            <img
+              src={LN_LOGO}
+              alt="Literalmente Nos"
+              className="relative h-24 w-24 rounded-2xl border border-ln-border object-cover shadow-ln-glow sm:h-28 sm:w-28"
+            />
+          </div>
+
+          <h1 className="mt-3 font-display text-4xl leading-none tracking-tight text-white sm:text-5xl">
             BINGO <span className="text-ln-red">LN</span>
           </h1>
-          <p className="mt-2 text-xs font-semibold uppercase tracking-[0.3em] text-ln-gray">
-            The Game Awards
-          </p>
-          <p className="mt-4 max-w-xs text-sm text-ln-gray">
+
+          <img
+            src={TGA_LOGO}
+            alt="The Game Awards"
+            className="mt-3 h-9 w-auto opacity-90 sm:h-11"
+          />
+
+          <p className="mt-3 max-w-xs text-sm text-ln-gray">
             Entra com teu nome, pega tua cartela e marca a zoeira ao vivo junto com a
             galera.
           </p>
@@ -36,7 +60,7 @@ export default function JoinScreen({ onJoin }) {
 
         <form
           onSubmit={handleSubmit}
-          className="rounded-2xl border border-ln-border bg-ln-panel/70 p-6 shadow-ln-glow backdrop-blur"
+          className="rounded-2xl border border-ln-border bg-ln-panel/80 p-5 shadow-ln-glow backdrop-blur sm:p-6"
         >
           <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-ln-gray">
             Teu nome

@@ -3,6 +3,7 @@ import Header from './Header'
 import BingoCard from './BingoCard'
 import PlayersPanel from './PlayersPanel'
 import EventsEditor from './EventsEditor'
+import GameDecor from './GameDecor'
 import { useRoom } from '../hooks/useRoom'
 import { buildCard, hashSeed, checkWin, countMarked } from '../lib/bingo'
 
@@ -82,26 +83,32 @@ export default function GameScreen({ session, onLeave }) {
   }
 
   return (
-    <div className="ln-bg min-h-screen">
+    <div className="ln-bg relative min-h-screen">
+      {/* Decoracao de fundo (mascotes/jogos) */}
+      <GameDecor />
+
+      {/* Conteudo por cima da decoracao */}
+      <div className="relative z-10">
       <Header
         right={
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2">
             <button
               onClick={copyRoomLink}
-              className="rounded-lg border border-ln-border bg-ln-black px-3 py-1.5 text-xs font-semibold text-white transition hover:border-ln-red"
+              className="rounded-lg border border-ln-border bg-ln-black px-2.5 py-1.5 text-[11px] font-semibold text-white transition hover:border-ln-red sm:px-3 sm:text-xs"
               title="Copiar link da sala"
             >
               {copied ? 'Copiado!' : `Sala ${roomCode}`}
             </button>
             <button
               onClick={() => setShowEditor(true)}
-              className="rounded-lg border border-ln-border bg-ln-black px-3 py-1.5 text-xs font-semibold text-ln-gray transition hover:border-ln-red hover:text-white"
+              className="rounded-lg border border-ln-border bg-ln-black px-2.5 py-1.5 text-[11px] font-semibold text-ln-gray transition hover:border-ln-red hover:text-white sm:px-3 sm:text-xs"
+              title="Editar acontecimentos"
             >
-              ⚙ Editar
+              ⚙<span className="hidden sm:inline"> Editar</span>
             </button>
             <button
               onClick={handleLeave}
-              className="rounded-lg border border-ln-border bg-ln-black px-3 py-1.5 text-xs font-semibold text-ln-gray transition hover:border-ln-red hover:text-white"
+              className="rounded-lg border border-ln-border bg-ln-black px-2.5 py-1.5 text-[11px] font-semibold text-ln-gray transition hover:border-ln-red hover:text-white sm:px-3 sm:text-xs"
             >
               Sair
             </button>
@@ -125,11 +132,11 @@ export default function GameScreen({ session, onLeave }) {
         {error && <span className="text-ln-red">• {error}</span>}
       </div>
 
-      <main className="mx-auto grid max-w-6xl gap-6 px-4 py-6 lg:grid-cols-[1fr_320px]">
+      <main className="mx-auto grid max-w-6xl gap-5 px-2 py-4 sm:gap-6 sm:px-4 sm:py-6 lg:grid-cols-[1fr_320px]">
         {/* Cartela */}
         <section>
-          <div className="mb-3 flex items-end justify-between">
-            <h1 className="font-display text-2xl text-white sm:text-3xl">
+          <div className="mb-3 flex items-end justify-between gap-2">
+            <h1 className="font-display text-xl text-white sm:text-3xl">
               Cartela de <span className="text-ln-red">{playerName}</span>
             </h1>
             <span className="text-xs text-ln-gray">
@@ -155,6 +162,7 @@ export default function GameScreen({ session, onLeave }) {
           <PlayersPanel players={players} currentId={playerId} />
         </aside>
       </main>
+      </div>
 
       {/* Overlay de BINGO */}
       {bingoShown && (
