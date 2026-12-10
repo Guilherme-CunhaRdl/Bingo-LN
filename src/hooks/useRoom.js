@@ -10,7 +10,8 @@ import { DEFAULT_FRIEND_EVENTS } from '../data/defaultFriendEvents'
 export function useRoom({ roomCode, playerName, playerId }) {
   const [events, setEvents] = useState(DEFAULT_EVENTS)
   const [friendEvents, setFriendEvents] = useState(DEFAULT_FRIEND_EVENTS)
-  const [phase, setPhase] = useState('playing') // playing | voting | awards
+  const [phase, setPhase] = useState('prophet') // prophet | playing | voting | awards
+  const [predictionsLocked, setPredictionsLocked] = useState(false)
   const [players, setPlayers] = useState([])
   const [connected, setConnected] = useState(false)
   const [realtimeOk, setRealtimeOk] = useState(false)
@@ -60,15 +61,17 @@ export function useRoom({ roomCode, playerName, playerId }) {
             code: roomCode,
             events: DEFAULT_EVENTS,
             friend_events: DEFAULT_FRIEND_EVENTS,
-            phase: 'playing',
+            phase: 'prophet',
           })
           setEvents(DEFAULT_EVENTS)
           setFriendEvents(DEFAULT_FRIEND_EVENTS)
-          setPhase('playing')
+          setPhase('prophet')
+          setPredictionsLocked(false)
         } else {
           setEvents(pickList(room.events, DEFAULT_EVENTS))
           setFriendEvents(pickList(room.friend_events, DEFAULT_FRIEND_EVENTS))
           setPhase(room.phase || 'playing')
+          setPredictionsLocked(Boolean(room.predictions_locked))
         }
 
         await supabase.from('players').upsert(
@@ -110,7 +113,7 @@ export function useRoom({ roomCode, playerName, playerId }) {
     async function refreshRoom() {
       const { data: room } = await supabase
         .from('rooms')
-        .select('events, friend_events, phase')
+        .select('events, friend_events, phase, predictions_locked')
         .eq('code', roomCode)
         .maybeSingle()
       if (cancelled || !room) return
@@ -123,6 +126,7 @@ export function useRoom({ roomCode, playerName, playerId }) {
         JSON.stringify(prev) === JSON.stringify(nextFriend) ? prev : nextFriend,
       )
       setPhase((prev) => (prev === room.phase ? prev : room.phase || 'playing'))
+      setPredictionsLocked(Boolean(room.predictions_locked))
     }
 
     async function refreshAll() {
@@ -240,7 +244,7 @@ export function useRoom({ roomCode, playerName, playerId }) {
     [online, roomCode],
   )
 
-  // ----- Muda a fase da partida (playing -> voting -> awards) -----
+  // ----- Muda a fase da partida (prophet -> playing -> voting -> awards) -----
   const setRoomPhase = useCallback(
     async (newPhase) => {
       setPhase(newPhase)
@@ -249,6 +253,17 @@ export function useRoom({ roomCode, playerName, playerId }) {
     },
     [online, roomCode],
   )
+
+  // ----- Trava as previsoes e comeca o jogo (qualquer um pode clicar) -----
+  const lockPredictionsAndStart = useCallback(async () => {
+    setPredictionsLocked(true)
+    setPhase('playing')
+    if (!online) return
+    await supabase
+      .from('rooms')
+      .update({ predictions_locked: true, phase: 'playing' })
+      .eq('code', roomCode)
+  }, [online, roomCode])
 
   // ----- Sai da sala -----
   const leaveRoom = useCallback(async () => {
@@ -269,12 +284,14 @@ export function useRoom({ roomCode, playerName, playerId }) {
     events,
     friendEvents,
     phase,
+    predictionsLocked,
     players,
     updateMarked,
     bumpStat,
     saveEvents,
     saveFriendEvents,
     setRoomPhase,
+    lockPredictionsAndStart,
     leaveRoom,
   }
 }

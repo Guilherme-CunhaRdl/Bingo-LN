@@ -4,7 +4,9 @@ import BingoCard from './BingoCard'
 import PlayersPanel from './PlayersPanel'
 import EventsEditor from './EventsEditor'
 import GameDecor from './GameDecor'
+import ProphetScreen from './ProphetScreen'
 import { useRoom } from '../hooks/useRoom'
+import { usePredictions } from '../hooks/usePredictions'
 import { buildCard, hashSeed, checkWin, countMarked } from '../lib/bingo'
 
 export default function GameScreen({ session, onLeave }) {
@@ -16,12 +18,17 @@ export default function GameScreen({ session, onLeave }) {
     error,
     events,
     friendEvents,
+    phase,
     players,
     updateMarked,
     saveEvents,
     saveFriendEvents,
+    setRoomPhase,
+    lockPredictionsAndStart,
     leaveRoom,
   } = useRoom(session)
+
+  const { predictions, addPrediction, removePrediction } = usePredictions(session)
 
   const [board, setBoard] = useState('tga') // 'tga' | 'friends'
   const [markedTga, setMarkedTga] = useState(new Set())
@@ -141,62 +148,80 @@ export default function GameScreen({ session, onLeave }) {
           {error && <span className="text-ln-red">• {error}</span>}
         </div>
 
-        {/* Abas das cartelas */}
-        <div className="mx-auto flex max-w-6xl gap-2 px-2 pt-4 sm:px-4">
-          <button
-            onClick={() => setBoard('tga')}
-            className={[
-              'flex-1 rounded-lg border px-3 py-2 text-sm font-bold transition sm:flex-none',
-              !isFriends
-                ? 'border-ln-red bg-ln-red/15 text-white'
-                : 'border-ln-border bg-ln-panel text-ln-gray hover:text-white',
-            ].join(' ')}
-          >
-            🎮 Bingo TGA
-          </button>
-          <button
-            onClick={() => setBoard('friends')}
-            className={[
-              'flex-1 rounded-lg border px-3 py-2 text-sm font-bold transition sm:flex-none',
-              isFriends
-                ? 'border-ln-red bg-ln-red/15 text-white'
-                : 'border-ln-border bg-ln-panel text-ln-gray hover:text-white',
-            ].join(' ')}
-          >
-            🐒 Bingo dos Amigos
-          </button>
-        </div>
+        {phase === 'prophet' ? (
+          <ProphetScreen
+            playerId={playerId}
+            playerName={playerName}
+            predictions={predictions}
+            addPrediction={addPrediction}
+            removePrediction={removePrediction}
+            onStart={lockPredictionsAndStart}
+          />
+        ) : (
+          <>
+            {/* Abas das cartelas */}
+            <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-2 px-2 pt-4 sm:px-4">
+              <button
+                onClick={() => setBoard('tga')}
+                className={[
+                  'flex-1 rounded-lg border px-3 py-2 text-sm font-bold transition sm:flex-none',
+                  !isFriends
+                    ? 'border-ln-red bg-ln-red/15 text-white'
+                    : 'border-ln-border bg-ln-panel text-ln-gray hover:text-white',
+                ].join(' ')}
+              >
+                🎮 Bingo TGA
+              </button>
+              <button
+                onClick={() => setBoard('friends')}
+                className={[
+                  'flex-1 rounded-lg border px-3 py-2 text-sm font-bold transition sm:flex-none',
+                  isFriends
+                    ? 'border-ln-red bg-ln-red/15 text-white'
+                    : 'border-ln-border bg-ln-panel text-ln-gray hover:text-white',
+                ].join(' ')}
+              >
+                🐒 Bingo dos Amigos
+              </button>
 
-        <main className="mx-auto grid max-w-6xl gap-5 px-2 py-4 sm:gap-6 sm:px-4 sm:py-6 lg:grid-cols-[1fr_320px]">
-          {/* Cartela */}
-          <section>
-            <div className="mb-3 flex items-end justify-between gap-2">
-              <h1 className="font-display text-xl text-white sm:text-3xl">
-                {isFriends ? 'Amigos' : 'Cartela'} de{' '}
-                <span className="text-ln-red">{playerName}</span>
-              </h1>
-              <span className="text-xs text-ln-gray">{countMarked(marked)} / 24 marcados</span>
+              {/* Botao "Encerrar -> Votacao" sera liberado junto com a tela de
+                  votacao (proxima entrega: O Profeta votacao + LN Awards). */}
             </div>
 
-            <BingoCard
-              cells={cells}
-              markedSet={marked}
-              winningIndices={winningIndices}
-              onToggle={toggleCell}
-            />
+            <main className="mx-auto grid max-w-6xl gap-5 px-2 py-4 sm:gap-6 sm:px-4 sm:py-6 lg:grid-cols-[1fr_320px]">
+              {/* Cartela */}
+              <section>
+                <div className="mb-3 flex items-end justify-between gap-2">
+                  <h1 className="font-display text-xl text-white sm:text-3xl">
+                    {isFriends ? 'Amigos' : 'Cartela'} de{' '}
+                    <span className="text-ln-red">{playerName}</span>
+                  </h1>
+                  <span className="text-xs text-ln-gray">
+                    {countMarked(marked)} / 24 marcados
+                  </span>
+                </div>
 
-            <p className="mt-3 text-center text-xs text-ln-gray">
-              {isFriends
-                ? 'Marque a zoeira que os membros do canal aprontarem durante a live!'
-                : 'Marque os acontecimentos do The Game Awards. Complete linha, coluna ou diagonal para o BINGO!'}
-            </p>
-          </section>
+                <BingoCard
+                  cells={cells}
+                  markedSet={marked}
+                  winningIndices={winningIndices}
+                  onToggle={toggleCell}
+                />
 
-          {/* Painel lateral */}
-          <aside>
-            <PlayersPanel players={players} currentId={playerId} board={board} />
-          </aside>
-        </main>
+                <p className="mt-3 text-center text-xs text-ln-gray">
+                  {isFriends
+                    ? 'Marque a zoeira que os membros do canal aprontarem durante a live!'
+                    : 'Marque os acontecimentos do The Game Awards. Complete linha, coluna ou diagonal para o BINGO!'}
+                </p>
+              </section>
+
+              {/* Painel lateral */}
+              <aside>
+                <PlayersPanel players={players} currentId={playerId} board={board} />
+              </aside>
+            </main>
+          </>
+        )}
       </div>
 
       {/* Overlay de BINGO */}
