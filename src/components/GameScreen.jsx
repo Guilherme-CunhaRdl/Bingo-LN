@@ -5,6 +5,9 @@ import PlayersPanel from './PlayersPanel'
 import EventsEditor from './EventsEditor'
 import GameDecor from './GameDecor'
 import ProphetScreen from './ProphetScreen'
+import VotingScreen from './VotingScreen'
+import AwardsScreen from './AwardsScreen'
+import AwardsEditor from './AwardsEditor'
 import { useRoom } from '../hooks/useRoom'
 import { usePredictions } from '../hooks/usePredictions'
 import { buildCard, hashSeed, checkWin, countMarked } from '../lib/bingo'
@@ -19,21 +22,25 @@ export default function GameScreen({ session, onLeave }) {
     events,
     friendEvents,
     phase,
+    awardCategories,
     players,
     updateMarked,
     saveEvents,
     saveFriendEvents,
+    saveAwardCategories,
     setRoomPhase,
     lockPredictionsAndStart,
     leaveRoom,
   } = useRoom(session)
 
-  const { predictions, addPrediction, removePrediction } = usePredictions(session)
+  const { predictions, votes, addPrediction, removePrediction, castVote } =
+    usePredictions(session)
 
   const [board, setBoard] = useState('tga') // 'tga' | 'friends'
   const [markedTga, setMarkedTga] = useState(new Set())
   const [markedFriends, setMarkedFriends] = useState(new Set())
   const [showEditor, setShowEditor] = useState(false)
+  const [showAwardsEditor, setShowAwardsEditor] = useState(false)
   const [bingoShown, setBingoShown] = useState(false)
   const [copied, setCopied] = useState(false)
 
@@ -123,6 +130,13 @@ export default function GameScreen({ session, onLeave }) {
                 ⚙<span className="hidden sm:inline"> Editar</span>
               </button>
               <button
+                onClick={() => setShowAwardsEditor(true)}
+                className="rounded-lg border border-ln-border bg-ln-black px-2.5 py-1.5 text-[11px] font-semibold text-ln-gray transition hover:border-ln-red hover:text-white sm:px-3 sm:text-xs"
+                title="Editar categorias de premio"
+              >
+                🏆<span className="hidden sm:inline"> Premios</span>
+              </button>
+              <button
                 onClick={handleLeave}
                 className="rounded-lg border border-ln-border bg-ln-black px-2.5 py-1.5 text-[11px] font-semibold text-ln-gray transition hover:border-ln-red hover:text-white sm:px-3 sm:text-xs"
               >
@@ -157,6 +171,24 @@ export default function GameScreen({ session, onLeave }) {
             removePrediction={removePrediction}
             onStart={lockPredictionsAndStart}
           />
+        ) : phase === 'voting' ? (
+          <VotingScreen
+            playerId={playerId}
+            players={players}
+            predictions={predictions}
+            votes={votes}
+            voteCategories={awardCategories}
+            castVote={castVote}
+            onFinish={() => setRoomPhase('awards')}
+          />
+        ) : phase === 'awards' ? (
+          <AwardsScreen
+            players={players}
+            predictions={predictions}
+            votes={votes}
+            voteCategories={awardCategories}
+            onRestart={() => setRoomPhase('playing')}
+          />
         ) : (
           <>
             {/* Abas das cartelas */}
@@ -184,8 +216,16 @@ export default function GameScreen({ session, onLeave }) {
                 🐒 Bingo dos Amigos
               </button>
 
-              {/* Botao "Encerrar -> Votacao" sera liberado junto com a tela de
-                  votacao (proxima entrega: O Profeta votacao + LN Awards). */}
+              {/* Encerrar o jogo e ir pra votacao (qualquer um pode) */}
+              <button
+                onClick={() => {
+                  if (confirm('Encerrar o jogo e ir para a votacao / LN Awards?'))
+                    setRoomPhase('voting')
+                }}
+                className="ml-auto rounded-lg border border-ln-border bg-ln-black px-3 py-2 text-xs font-bold text-ln-gray transition hover:border-ln-red hover:text-white"
+              >
+                Encerrar → Votacao 🗳️
+              </button>
             </div>
 
             <main className="mx-auto grid max-w-6xl gap-5 px-2 py-4 sm:gap-6 sm:px-4 sm:py-6 lg:grid-cols-[1fr_320px]">
@@ -252,6 +292,18 @@ export default function GameScreen({ session, onLeave }) {
             if (isFriends) saveFriendEvents(list)
             else saveEvents(list)
             setShowEditor(false)
+          }}
+        />
+      )}
+
+      {/* Editor de categorias de premio (por votacao) */}
+      {showAwardsEditor && (
+        <AwardsEditor
+          categories={awardCategories}
+          onClose={() => setShowAwardsEditor(false)}
+          onSave={(list) => {
+            saveAwardCategories(list)
+            setShowAwardsEditor(false)
           }}
         />
       )}

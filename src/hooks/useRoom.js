@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase, isSupabaseConfigured } from '../lib/supabase'
 import { DEFAULT_EVENTS } from '../data/defaultEvents'
 import { DEFAULT_FRIEND_EVENTS } from '../data/defaultFriendEvents'
+import { DEFAULT_VOTE_AWARDS } from '../data/defaultAwards'
 
 // Hook que gerencia uma sala de bingo: jogadores, acontecimentos (TGA e Amigos),
 // a fase da partida e a sincronizacao.
@@ -12,6 +13,7 @@ export function useRoom({ roomCode, playerName, playerId }) {
   const [friendEvents, setFriendEvents] = useState(DEFAULT_FRIEND_EVENTS)
   const [phase, setPhase] = useState('prophet') // prophet | playing | voting | awards
   const [predictionsLocked, setPredictionsLocked] = useState(false)
+  const [awardCategories, setAwardCategories] = useState(DEFAULT_VOTE_AWARDS)
   const [players, setPlayers] = useState([])
   const [connected, setConnected] = useState(false)
   const [realtimeOk, setRealtimeOk] = useState(false)
@@ -61,15 +63,22 @@ export function useRoom({ roomCode, playerName, playerId }) {
             code: roomCode,
             events: DEFAULT_EVENTS,
             friend_events: DEFAULT_FRIEND_EVENTS,
+            award_categories: DEFAULT_VOTE_AWARDS,
             phase: 'prophet',
           })
           setEvents(DEFAULT_EVENTS)
           setFriendEvents(DEFAULT_FRIEND_EVENTS)
+          setAwardCategories(DEFAULT_VOTE_AWARDS)
           setPhase('prophet')
           setPredictionsLocked(false)
         } else {
           setEvents(pickList(room.events, DEFAULT_EVENTS))
           setFriendEvents(pickList(room.friend_events, DEFAULT_FRIEND_EVENTS))
+          setAwardCategories(
+            Array.isArray(room.award_categories) && room.award_categories.length
+              ? room.award_categories
+              : DEFAULT_VOTE_AWARDS,
+          )
           setPhase(room.phase || 'playing')
           setPredictionsLocked(Boolean(room.predictions_locked))
         }
@@ -113,17 +122,24 @@ export function useRoom({ roomCode, playerName, playerId }) {
     async function refreshRoom() {
       const { data: room } = await supabase
         .from('rooms')
-        .select('events, friend_events, phase, predictions_locked')
+        .select('events, friend_events, phase, predictions_locked, award_categories')
         .eq('code', roomCode)
         .maybeSingle()
       if (cancelled || !room) return
       const nextEvents = pickList(room.events, DEFAULT_EVENTS)
       const nextFriend = pickList(room.friend_events, DEFAULT_FRIEND_EVENTS)
+      const nextAwards =
+        Array.isArray(room.award_categories) && room.award_categories.length
+          ? room.award_categories
+          : DEFAULT_VOTE_AWARDS
       setEvents((prev) =>
         JSON.stringify(prev) === JSON.stringify(nextEvents) ? prev : nextEvents,
       )
       setFriendEvents((prev) =>
         JSON.stringify(prev) === JSON.stringify(nextFriend) ? prev : nextFriend,
+      )
+      setAwardCategories((prev) =>
+        JSON.stringify(prev) === JSON.stringify(nextAwards) ? prev : nextAwards,
       )
       setPhase((prev) => (prev === room.phase ? prev : room.phase || 'playing'))
       setPredictionsLocked(Boolean(room.predictions_locked))
@@ -244,6 +260,18 @@ export function useRoom({ roomCode, playerName, playerId }) {
     [online, roomCode],
   )
 
+  const saveAwardCategories = useCallback(
+    async (newCats) => {
+      setAwardCategories(newCats)
+      if (!online) return
+      await supabase
+        .from('rooms')
+        .update({ award_categories: newCats })
+        .eq('code', roomCode)
+    },
+    [online, roomCode],
+  )
+
   // ----- Muda a fase da partida (prophet -> playing -> voting -> awards) -----
   const setRoomPhase = useCallback(
     async (newPhase) => {
@@ -285,11 +313,13 @@ export function useRoom({ roomCode, playerName, playerId }) {
     friendEvents,
     phase,
     predictionsLocked,
+    awardCategories,
     players,
     updateMarked,
     bumpStat,
     saveEvents,
     saveFriendEvents,
+    saveAwardCategories,
     setRoomPhase,
     lockPredictionsAndStart,
     leaveRoom,
