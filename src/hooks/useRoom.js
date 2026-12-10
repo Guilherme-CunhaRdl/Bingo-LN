@@ -11,6 +11,7 @@ export function useRoom({ roomCode, playerName, playerId }) {
   const [events, setEvents] = useState(DEFAULT_EVENTS)
   const [players, setPlayers] = useState([])
   const [connected, setConnected] = useState(false)
+  const [realtimeOk, setRealtimeOk] = useState(false)
   const [error, setError] = useState(null)
   const online = isSupabaseConfigured
 
@@ -77,8 +78,19 @@ export function useRoom({ roomCode, playerName, playerId }) {
         .select('*')
         .eq('room_code', roomCode)
         .order('created_at', { ascending: true })
-      if (!cancelled && data) setPlayers(data)
+      if (!cancelled && data) {
+        // Nao sobrescreve a marcacao do PROPRIO jogador com dados possivelmente
+        // atrasados do servidor (evita "piscar" o que voce acabou de marcar).
+        setPlayers((prev) => {
+          const mine = prev.find((p) => p.id === playerId)
+          return data.map((p) =>
+            p.id === playerId && mine ? { ...p, marked: mine.marked } : p,
+          )
+        })
+      }
     }
+
+    let pollId = null
 
     if (online) {
       joinOnline()
@@ -99,15 +111,24 @@ export function useRoom({ roomCode, playerName, playerId }) {
             if (Array.isArray(next) && next.length >= 24) setEvents(next)
           },
         )
-        .subscribe()
+        .subscribe((status) => {
+          if (!cancelled) setRealtimeOk(status === 'SUBSCRIBED')
+        })
 
       channelRef.current = channel
+
+      // Rede de seguranca: mesmo que o Realtime esteja desligado ou instavel,
+      // recarregamos a lista a cada 3s para que todos vejam uns aos outros.
+      pollId = setInterval(() => {
+        if (!cancelled) refreshPlayers()
+      }, 3000)
     } else {
       joinOffline()
     }
 
     return () => {
       cancelled = true
+      if (pollId) clearInterval(pollId)
       if (channelRef.current) {
         supabase?.removeChannel(channelRef.current)
         channelRef.current = null
@@ -161,6 +182,7 @@ export function useRoom({ roomCode, playerName, playerId }) {
   return {
     online,
     connected,
+    realtimeOk,
     error,
     events,
     players,

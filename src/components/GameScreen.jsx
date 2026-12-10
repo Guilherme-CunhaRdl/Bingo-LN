@@ -8,8 +8,17 @@ import { buildCard, hashSeed, checkWin, countMarked } from '../lib/bingo'
 
 export default function GameScreen({ session, onLeave }) {
   const { roomCode, playerName, playerId } = session
-  const { online, connected, error, events, players, updateMarked, saveEvents, leaveRoom } =
-    useRoom(session)
+  const {
+    online,
+    connected,
+    realtimeOk,
+    error,
+    events,
+    players,
+    updateMarked,
+    saveEvents,
+    leaveRoom,
+  } = useRoom(session)
 
   const [marked, setMarked] = useState(new Set())
   const [showEditor, setShowEditor] = useState(false)
@@ -103,10 +112,12 @@ export default function GameScreen({ session, onLeave }) {
       {/* Barra de status */}
       <div className="flex items-center justify-center gap-2 border-b border-ln-border bg-ln-dark px-4 py-1.5 text-[11px]">
         {online ? (
-          connected ? (
+          !connected ? (
+            <span className="text-yellow-500">● Conectando...</span>
+          ) : realtimeOk ? (
             <span className="text-green-400">● Conectado em tempo real</span>
           ) : (
-            <span className="text-yellow-500">● Conectando...</span>
+            <span className="text-green-400">● Conectado (sincronizando a cada 3s)</span>
           )
         ) : (
           <span className="text-yellow-500">● Modo offline (teste local)</span>
